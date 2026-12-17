@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>{{ sess.title }}</h2>
+  <p><a href="{{ url_for('main.teacher_dashboard') }}">&larr; Back to dashboard</a></p>
+
+  {% if sess.status == 'active' %}
+    <p id="status">Loading QR code...</p>
+    <div id="qr" style="display:flex; justify-content:center; margin:20px 0;"></div>
+    <p style="font-size:12px; word-break:break-all; color:#666;" id="link"></p>
+
+    <form method="post" action="{{ url_for('attendance.close', session_id=sess.id) }}"
+          onsubmit="return confirm('Close this session? The QR code will stop working.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Close session</button>
+    </form>
+  {% else %}
+    <p><strong>This session is closed.</strong> Final attendance is below.</p>
+  {% endif %}
+
+  <h3 id="count">Attendance</h3>
+  <p><a href="{{ url_for('attendance.export_csv', session_id=sess.id) }}">&darr; Download CSV</a></p>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Time</th><th>Action</th></tr></thead>
+    <tbody id="roster"><tr><td colspan="5">Loading...</td></tr></tbody>
+  </table>
+
+  {% if sess.status == 'active' %}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    // ----- Rotating QR code (every 5 seconds) -----
+    const QR_URL = "{{ url_for('attendance.qr', session_id=sess.id) }}";
+    const statusEl = document.getElementById("status");
+    const linkEl = document.getElementById("link");
+    const qr = new QRCode(document.getElementById("qr"), {
+      text: "loading", width: 280, height: 280
+    });
+
+    async function refreshQr() {
+      try {
+        const res = await fetch(QR_URL, { cache: "no-store" });
+        if (res.status === 409) {
+          statusEl.textContent = "This session is closed.";
+          clearInterval(qrTimer);
+          return;
+        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        qr.clear();
+        qr.makeCode(data.url);
+        linkEl.textContent = data.url;
+        statusEl.textContent = "Session running. Students: scan this code.";
+      } catch (err) {
+        statusEl.textContent = "Connection problem. Retrying...";
+      }
+    }
+
+    refreshQr();
+    const qrTimer = setInterval(refreshQr, 5000);
+  </script>
+  {% endif %}
+
+  <script>
+    // ----- Live attendance list (every 2 seconds) -----
+    const FEED_URL = "{{ url_for('attendance.attendance_feed', session_id=sess.id) }}";
+    const MANUAL_URL = "{{ url_for('attendance.manual', session_id=sess.id) }}";
+    const CSRF = "{{ csrf_token() }}";
+    const rosterEl = document.getElementById("roster");
+    const countEl = document.getElementById("count");
+
+    function cell(text) {
+      const td = document.createElement("td");
+      td.textContent = text;   // textContent keeps names safe from HTML injection
+      return td;
+    }
+
+    async function setPresent(studentId, present) {
+      try {
+        const res = await fetch(MANUAL_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+          body: JSON.stringify({ student_id: studentId, action: present ? "mark" : "unmark" })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        refreshRoster();   // show the change right away
+      } catch (err) {
+        alert("Could not update. Please try again.");
+      }
+    }
+
+    async function refreshRoster() {
+      try {
+        const res = await fetch(FEED_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        countEl.textContent = "Attendance: " + data.present + " / " + data.total + " present";
+        rosterEl.innerHTML = "";
+
+        if (data.students.length === 0) {
+          rosterEl.innerHTML = "<tr><td colspan='5'>No students enrolled yet.</td></tr>";
+        }
+        for (const s of data.students) {
+          const tr = document.createElement("tr");
+          tr.appendChild(cell(s.code));
+          tr.appendChild(cell(s.name));
+          tr.appendChild(cell(s.present
+            ? "\u2713 Present" + (s.method === "manual" ? " (manual)" : "")
+            : "Not yet"));
+          tr.appendChild(cell(s.marked_at ? new Date(s.marked_at).toLocaleTimeString() : ""));
+
+          const td = document.createElement("td");
+          const btn = document.createElement("button");
+          btn.style.margin = "0";
+          btn.style.padding = "4px 10px";
+          btn.textContent = s.present ? "Unmark" : "Mark present";
+          btn.onclick = () => setPresent(s.id, !s.present);
+          td.appendChild(btn);
+          tr.appendChild(td);
+
+          if (s.present) tr.style.background = "#e8f7ee";
+          rosterEl.appendChild(tr);
+        }
+      } catch (err) {
+        countEl.textContent = "Connection problem. Retrying...";
+      }
+    }
+
+    refreshRoster();
+    // Keeps refreshing for closed sessions too, so manual edits show up
+    setInterval(refreshRoster, 2000);
+  </script>
+{% endblock %}

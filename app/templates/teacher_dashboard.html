@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>Teacher dashboard</h2>
+  <p>Welcome, {{ current_user.full_name }}.</p>
+  <p><a href="{{ url_for('students.list_students') }}">Manage students &rarr;</a></p>
+
+  <h3>Attendance</h3>
+  {% if active %}
+    <p>A session is running: <strong>{{ active.title }}</strong></p>
+    <a href="{{ url_for('attendance.view', session_id=active.id) }}">Open QR page &rarr;</a>
+  {% else %}
+    <form method="post" action="{{ url_for('attendance.start') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="title">Session title (optional)</label>
+      <input id="title" name="title" placeholder="e.g. Math, Monday morning">
+      <button type="submit">Start attendance session</button>
+    </form>
+  {% endif %}
+
+  {% if recent %}
+    <h3>Recent sessions</h3>
+    <table>
+      <tr><th>Title</th><th>Started (UTC)</th></tr>
+      {% for s in recent %}
+      <tr>
+        <td><a href="{{ url_for('attendance.view', session_id=s.id) }}">{{ s.title }}</a></td>
+        <td>{{ s.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+{% endblock %}

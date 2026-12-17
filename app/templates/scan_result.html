@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if status == "ok" %}
+    <h2>&#10003; Attendance marked</h2>
+    <p>You're checked in for <strong>{{ sess.title }}</strong>.</p>
+  {% elif status == "already" %}
+    <h2>Already marked</h2>
+    <p>You already checked in for <strong>{{ sess.title }}</strong>. Nothing more to do.</p>
+  {% elif status == "expired" %}
+    <h2>QR code expired</h2>
+    <p>This code is no longer valid. Scan the code on the teacher's screen again.</p>
+  {% elif status == "timeout" %}
+    <h2>Took too long</h2>
+    <p>Logging in took more than 2 minutes. Please scan the QR code again.</p>
+  {% elif status == "closed" %}
+    <h2>Session closed</h2>
+    <p>This attendance session has ended.</p>
+  {% elif status == "not_enrolled" %}
+    <h2>Not in this class</h2>
+    <p>Your account isn't enrolled in this classroom. Please tell your teacher.</p>
+  {% elif status == "not_student" %}
+    <h2>Student accounts only</h2>
+    <p>You're logged in as a teacher. Only students can mark attendance.</p>
+  {% endif %}
+  <p><a href="{{ url_for('main.home') }}">Go to home</a></p>
+{% endblock %}

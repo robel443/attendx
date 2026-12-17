@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>Students ({{ students|length }})</h2>
+  <p><a href="{{ url_for('main.teacher_dashboard') }}">&larr; Back to dashboard</a></p>
+
+  <h3>Add one student</h3>
+  <form method="post" action="{{ url_for('students.add') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Student ID</label>
+    <input name="student_code" required>
+    <label>Full name</label>
+    <input name="full_name" required>
+    <button type="submit">Add student</button>
+  </form>
+
+  <h3>Import from CSV</h3>
+  <p>The file needs a header row: <code>student_id,full_name</code></p>
+  <form method="post" action="{{ url_for('students.import_csv') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="file" name="file" accept=".csv" required>
+    <button type="submit">Import</button>
+  </form>
+
+  <h3>Student list</h3>
+  <table>
+    <tr><th>ID</th><th>Name</th><th></th></tr>
+    {% for s in students %}
+    <tr>
+      <td>{{ s.student_code }}</td>
+      <td>{{ s.full_name }}</td>
+      <td>
+        <form method="post" action="{{ url_for('students.reset_password', student_id=s.id) }}" style="display:inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" style="margin:0">Reset password</button>
+        </form>
+        <form method="post" action="{{ url_for('students.remove', student_id=s.id) }}" style="display:inline"
+              onsubmit="return confirm('Remove {{ s.full_name }}?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" style="margin:0">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="3">No students yet.</td></tr>
+    {% endfor %}
+  </table>
+{% endblock %}

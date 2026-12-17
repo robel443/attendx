@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttendX</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; }
+    header { background: #1f3a5f; color: #fff; padding: 12px 20px;
+             display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 720px; margin: 40px auto; background: #fff; padding: 24px;
+           border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+    label { display: block; margin-top: 12px; font-weight: 600; }
+    input { width: 100%; padding: 10px; margin-top: 4px; box-sizing: border-box; }
+    input[type=file] { width: auto; }
+    button { margin-top: 16px; padding: 10px 16px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e7eb; }
+    .flash { background: #fde8e8; color: #9b1c1c; padding: 10px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>AttendX</strong>
+    {% if current_user.is_authenticated %}
+      <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span>{{ current_user.full_name }}</span>
+        <button type="submit" style="margin:0 0 0 10px; width:auto">Log out</button>
+      </form>
+    {% endif %}
+  </header>
+  <main>
+    {% for message in get_flashed_messages() %}
+      <p class="flash">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
