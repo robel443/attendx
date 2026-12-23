@@ -1,2 +1,16 @@
+[project]
+name = "attendx"
+version = "0.1.0"
+dependencies = [
+    "Flask",
+    "Flask-SQLAlchemy",
+    "Flask-Migrate",
+    "Flask-Login",
+    "Flask-WTF",
+    "python-dotenv",
+    "gunicorn",
+    "psycopg2-binary",
+]
+
 [tool.vercel]
 entrypoint = "wsgi:app"
