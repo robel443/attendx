@@ -1,8 +1,8 @@
 """initial tables
 
-Revision ID: 0a5e2d8977ee
+Revision ID: 0ea86f4890b0
 Revises: 
-Create Date: 2026-12-16 22:08:20.034144
+Create Date: 2026-12-23 22:40:25.092022
 
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = '0a5e2d8977ee'
+revision = '0ea86f4890b0'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -53,7 +53,7 @@ def upgrade():
     sa.PrimaryKeyConstraint('id')
     )
     with op.batch_alter_table('attendance_sessions', schema=None) as batch_op:
-        batch_op.create_index('one_active_per_class', ['classroom_id'], unique=True, sqlite_where=sa.text("status = 'active'"))
+        batch_op.create_index('one_active_per_class', ['classroom_id'], unique=True, sqlite_where=sa.text("status = 'active'"), postgresql_where=sa.text("status = 'active'"))
 
     op.create_table('enrollments',
     sa.Column('id', sa.Integer(), nullable=False),
@@ -103,7 +103,7 @@ def downgrade():
     op.drop_table('attendance_records')
     op.drop_table('enrollments')
     with op.batch_alter_table('attendance_sessions', schema=None) as batch_op:
-        batch_op.drop_index('one_active_per_class', sqlite_where=sa.text("status = 'active'"))
+        batch_op.drop_index('one_active_per_class', sqlite_where=sa.text("status = 'active'"), postgresql_where=sa.text("status = 'active'"))
 
     op.drop_table('attendance_sessions')
     op.drop_table('classrooms')

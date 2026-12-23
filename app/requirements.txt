@@ -5,3 +5,4 @@ Flask-Login
 Flask-WTF
 python-dotenv
 gunicorn
+psycopg2-binary

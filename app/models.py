@@ -69,6 +69,7 @@ class AttendanceSession(db.Model):
             "classroom_id",
             unique=True,
             sqlite_where=db.text("status = 'active'"),
+            postgresql_where=db.text("status = 'active'"),
         ),
     )
 
