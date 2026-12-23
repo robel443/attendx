@@ -26,6 +26,9 @@ class User(UserMixin, db.Model):
     must_change_pw = db.Column(db.Boolean, default=True, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    # NEW: login lockout
+    failed_logins = db.Column(db.Integer, default=0, server_default="0", nullable=False)
+    locked_until = db.Column(db.DateTime)
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)

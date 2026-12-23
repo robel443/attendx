@@ -1,10 +1,15 @@
+from datetime import timedelta
+
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
 
 from .extensions import db
-from .models import User
+from .models import User, utcnow
 
 bp = Blueprint("auth", __name__)
+
+MAX_FAILED = 5       # wrong passwords allowed in a row
+LOCK_MINUTES = 5     # how long the account stays locked afterwards
 
 
 @bp.before_app_request
@@ -29,9 +34,24 @@ def login():
             (User.email == identifier.lower()) | (User.student_code == identifier)
         ).first()
 
+        # Locked accounts are refused even if the password is right
+        if user and user.locked_until and user.locked_until > utcnow():
+            flash("Too many failed attempts. Please try again in a few minutes.")
+            return render_template("login.html")
+
         if user and user.is_active and user.check_password(password):
+            user.failed_logins = 0
+            user.locked_until = None
+            db.session.commit()
             login_user(user)
             return redirect(url_for("main.home"))
+
+        if user:
+            user.failed_logins += 1
+            if user.failed_logins >= MAX_FAILED:
+                user.locked_until = utcnow() + timedelta(minutes=LOCK_MINUTES)
+                user.failed_logins = 0
+            db.session.commit()
 
         flash("Invalid ID/email or password.")
     return render_template("login.html")

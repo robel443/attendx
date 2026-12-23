@@ -3,38 +3,257 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AttendX</title>
+  <meta name="theme-color" content="#f2faf4">
+  <title>{% block title %}AttendX{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2315803d'/%3E%3Crect x='11' y='11' width='10' height='10' rx='2' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..800&display=swap" rel="stylesheet">
   <style>
-    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; }
-    header { background: #1f3a5f; color: #fff; padding: 12px 20px;
-             display: flex; justify-content: space-between; align-items: center; }
-    main { max-width: 720px; margin: 40px auto; background: #fff; padding: 24px;
-           border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
-    label { display: block; margin-top: 12px; font-weight: 600; }
-    input { width: 100%; padding: 10px; margin-top: 4px; box-sizing: border-box; }
-    input[type=file] { width: auto; }
-    button { margin-top: 16px; padding: 10px 16px; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e7eb; }
-    .flash { background: #fde8e8; color: #9b1c1c; padding: 10px; border-radius: 4px; }
+    :root {
+      --mist:#f2faf4; --paper:#ffffff; --pine:#12301f; --moss:#58705f; --line:#dcebe0;
+      --fern:#15803d; --fern-dark:#116530; --leaf:#22c55e; --mint:#dcfce7; --mint-2:#bbf7d0;
+      --amber:#b45309; --amber-bg:#fef3c7; --red:#b42318; --red-bg:#fee4e2;
+      --display:"Bricolage Grotesque", system-ui, sans-serif;
+      --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --shadow:0 1px 2px rgba(21,128,61,.08), 0 12px 28px -12px rgba(21,128,61,.28);
+    }
+    * { box-sizing:border-box; }
+    html { -webkit-text-size-adjust:100%; }
+    body { margin:0; min-height:100vh; font-family:var(--body); font-size:16px; line-height:1.5;
+           color:var(--pine); background:var(--mist); -webkit-font-smoothing:antialiased; }
+    /* faint scan-grid and a soft mint glow behind everything */
+    body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+      background:
+        radial-gradient(70% 45% at 50% -5%, rgba(187,247,208,.8), transparent 70%),
+        radial-gradient(circle at 1px 1px, rgba(21,128,61,.11) 1px, transparent 0) 0 0/24px 24px; }
+    form { margin:0; }
+    :focus-visible { outline:3px solid var(--leaf); outline-offset:2px; }
+
+    /* ---------- type ---------- */
+    h1,h2,h3 { font-family:var(--display); letter-spacing:-.025em; line-height:1.12; margin:0 0 10px; color:var(--pine); }
+    h1 { font-size:clamp(28px,5vw,38px); font-weight:800; }
+    h2 { font-size:clamp(22px,3.5vw,26px); font-weight:700; }
+    h3 { font-size:18px; font-weight:700; }
+    p { margin:0 0 12px; }
+    a { color:var(--fern); font-weight:600; }
+    .muted { color:var(--moss); }
+    .small { font-size:13.5px; }
+    .lead { font-size:17px; }
+
+    /* ---------- top bar ---------- */
+    .topbar { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.8);
+              backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px);
+              border-bottom:1px solid var(--line); }
+    .topbar-in { max-width:1040px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; gap:18px; }
+    .brand { display:flex; align-items:center; gap:10px; font-family:var(--display); font-weight:800;
+             font-size:21px; letter-spacing:-.03em; color:var(--pine); text-decoration:none; }
+    .brand-mark { width:34px; height:34px; border-radius:10px; background:var(--fern); display:grid; place-items:center; }
+    .nav { display:flex; gap:4px; margin-left:6px; }
+    .nav a { padding:8px 14px; border-radius:999px; color:var(--moss); text-decoration:none; font-size:15px;
+             transition:background .15s, color .15s; }
+    .nav a:hover { background:var(--mint); color:var(--pine); }
+    .nav a.active { background:var(--mint); color:var(--fern-dark); }
+    .userbox { margin-left:auto; display:flex; align-items:center; gap:10px; }
+    .avatar { width:34px; height:34px; border-radius:50%; background:var(--mint-2); color:var(--fern-dark);
+              display:grid; place-items:center; font-weight:800; font-family:var(--display); }
+    .who { font-weight:600; font-size:14px; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+    /* ---------- layout ---------- */
+    .container { max-width:1040px; margin:0 auto; padding:32px 20px 64px; }
+    .container.mid { max-width:860px; }
+    .container.narrow { max-width:460px; }
+    .container.auth-main { max-width:980px; padding-top:48px; }
+
+    /* ---------- buttons ---------- */
+    .btn, button { font-family:var(--body); font-size:15px; font-weight:700; line-height:1.2; border:0; border-radius:999px;
+      padding:12px 22px; margin:0; cursor:pointer; background:var(--fern); color:#fff; text-decoration:none;
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      box-shadow:0 8px 18px -8px rgba(21,128,61,.6);
+      transition:transform .12s ease, box-shadow .15s, background .15s, color .15s; }
+    .btn:hover, button:hover { background:var(--fern-dark); }
+    .btn:active, button:active { transform:scale(.97); }
+    button:disabled { cursor:not-allowed; opacity:.75; }
+    form > button { margin-top:16px; }
+    .btn-soft { background:var(--mint); color:var(--fern-dark); box-shadow:none; }
+    .btn-soft:hover { background:var(--mint-2); }
+    .btn-ghost { background:transparent; color:var(--moss); box-shadow:none; }
+    .btn-ghost:hover { background:var(--mint); color:var(--pine); }
+    .btn-danger { background:var(--red-bg); color:var(--red); box-shadow:none; }
+    .btn-danger:hover { background:#fecdca; }
+    .btn-sm { padding:8px 15px; font-size:13.5px; }
+    .btn-block { width:100%; }
+    .is-loading { position:relative; color:transparent !important; pointer-events:none; }
+    .is-loading::after { content:""; position:absolute; width:18px; height:18px; border-radius:50%;
+      border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:spin .7s linear infinite; }
+    .btn-soft.is-loading::after, .btn-ghost.is-loading::after, .btn-danger.is-loading::after {
+      border-color:rgba(21,128,61,.25); border-top-color:var(--fern); }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* ---------- forms ---------- */
+    label { display:block; font-weight:600; font-size:14px; margin:16px 0 6px; color:var(--pine); }
+    input:not([type=hidden]):not([type=file]):not([type=checkbox]), select, textarea {
+      width:100%; font:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px;
+      background:#fff; color:var(--pine); transition:border-color .15s, box-shadow .15s; }
+    input:focus, select:focus, textarea:focus { outline:none; border-color:var(--leaf); box-shadow:0 0 0 4px rgba(34,197,94,.18); }
+    input::placeholder { color:#9bb0a2; }
+    input[type=file] { font:inherit; font-size:14px; }
+    .pw { position:relative; }
+    .pw input { padding-right:68px; }
+    .pw .pw-toggle { position:absolute; right:6px; top:0; bottom:0; margin:auto 0; height:32px; padding:0 12px;
+      font-size:13px; border-radius:8px; background:transparent; color:var(--moss); box-shadow:none; }
+    .pw .pw-toggle:hover { background:var(--mint); color:var(--fern-dark); }
+
+    /* ---------- surfaces ---------- */
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:20px; padding:24px; box-shadow:var(--shadow); }
+    .notice { background:var(--mint); border:1px solid var(--mint-2); border-radius:14px; padding:12px 14px;
+              color:var(--fern-dark); font-weight:600; font-size:14.5px; margin:14px 0 4px; }
+    table { width:100%; border-collapse:collapse; }
+    th { font-size:13px; color:var(--moss); font-weight:600; text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); }
+    td { padding:12px; border-bottom:1px solid var(--line); }
+
+    /* ---------- toasts ---------- */
+    #toasts { position:fixed; z-index:50; left:50%; top:72px; transform:translateX(-50%); display:flex;
+              flex-direction:column; gap:10px; width:min(92vw,420px); pointer-events:none; }
+    .toast { pointer-events:auto; display:flex; gap:12px; align-items:flex-start; background:#fff;
+             border:1px solid var(--line); border-left:5px solid var(--leaf); border-radius:14px; padding:12px 14px;
+             box-shadow:0 14px 34px -12px rgba(18,48,31,.35); font-weight:600; font-size:14.5px;
+             animation:toast-in .35s cubic-bezier(.2,.9,.3,1.2) both; }
+    .toast.error { border-left-color:#dc2626; }
+    .toast.leaving { animation:toast-out .25s ease forwards; }
+    .toast-ic { flex:none; width:22px; height:22px; border-radius:50%; background:var(--mint); color:var(--fern-dark);
+                display:grid; place-items:center; font-size:13px; font-weight:800; }
+    .toast.error .toast-ic { background:var(--red-bg); color:var(--red); }
+    .toast-tx { flex:1; padding-top:1px; }
+    .toast button { background:none; color:var(--moss); box-shadow:none; padding:0 4px; font-size:20px; line-height:1; }
+    .toast button:hover { background:none; color:var(--pine); }
+    @keyframes toast-in { from { opacity:0; transform:translateY(-14px) scale(.96); } to { opacity:1; transform:none; } }
+    @keyframes toast-out { to { opacity:0; transform:translateY(-8px) scale(.96); } }
+
+    /* ---------- scanner motif (login, student home) ---------- */
+    .scanner { position:relative; width:min(230px,62vw); aspect-ratio:1; padding:22px; background:#fff;
+               border-radius:22px; box-shadow:var(--shadow); }
+    .scanner svg { width:100%; height:100%; display:block; }
+    .corner { position:absolute; width:32px; height:32px; border:4px solid var(--fern); }
+    .corner.tl { top:-7px; left:-7px; border-right:0; border-bottom:0; border-top-left-radius:16px; }
+    .corner.tr { top:-7px; right:-7px; border-left:0; border-bottom:0; border-top-right-radius:16px; }
+    .corner.bl { bottom:-7px; left:-7px; border-right:0; border-top:0; border-bottom-left-radius:16px; }
+    .corner.rb { bottom:-7px; right:-7px; border-left:0; border-top:0; border-bottom-right-radius:16px; }
+    .beam { position:absolute; left:12px; right:12px; top:12px; height:3px; border-radius:3px;
+            background:linear-gradient(90deg, transparent, var(--leaf), transparent);
+            box-shadow:0 0 14px 2px rgba(34,197,94,.55); animation:sweep 3s ease-in-out infinite alternate; }
+    @keyframes sweep { from { top:12px; } to { top:calc(100% - 15px); } }
+
+    /* ---------- small screens and motion preferences ---------- */
+    @media (max-width:640px) {
+      .who { display:none; }
+      .topbar-in { gap:10px; padding:10px 14px; }
+      .container { padding:22px 14px 48px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important;
+                               transition-duration:.01ms !important; }
+    }
   </style>
+  {% block head %}{% endblock %}
 </head>
 <body>
-  <header>
-    <strong>AttendX</strong>
-    {% if current_user.is_authenticated %}
-      <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <span>{{ current_user.full_name }}</span>
-        <button type="submit" style="margin:0 0 0 10px; width:auto">Log out</button>
-      </form>
-    {% endif %}
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="{{ url_for('main.home') }}">
+        <span class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><rect x="9" y="9" width="6" height="6" rx="1" fill="#fff" stroke="none"/></svg>
+        </span>
+        AttendX
+      </a>
+      {% if current_user.is_authenticated %}
+        {% if current_user.role == 'teacher' %}
+        <nav class="nav" aria-label="Main">
+          <a href="{{ url_for('main.teacher_dashboard') }}" class="{{ 'active' if request.endpoint == 'main.teacher_dashboard' or (request.endpoint or '').startswith('attendance.') else '' }}">Dashboard</a>
+          <a href="{{ url_for('students.list_students') }}" class="{{ 'active' if (request.endpoint or '').startswith('students.') else '' }}">Students</a>
+        </nav>
+        {% endif %}
+        <div class="userbox">
+          <span class="avatar" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>
+          <span class="who">{{ current_user.full_name }}</span>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-ghost btn-sm" style="margin:0">Log out</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
   </header>
-  <main>
-    {% for message in get_flashed_messages() %}
-      <p class="flash">{{ message }}</p>
-    {% endfor %}
+
+  <main class="container {% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
+
+  <div id="toasts" role="status" aria-live="polite"></div>
+
+  <script>
+  (function () {
+    /* Toasts: every flashed message from the server becomes one */
+    var box = document.getElementById("toasts");
+    var bad = /invalid|incorrect|too many|not match|must|already exists|please|could not|required|different|at least|failed/i;
+    window.toast = function (msg, kind) {
+      var t = document.createElement("div");
+      t.className = "toast" + (kind === "error" ? " error" : "");
+      var ic = document.createElement("span"); ic.className = "toast-ic"; ic.textContent = kind === "error" ? "!" : "\u2713";
+      var tx = document.createElement("span"); tx.className = "toast-tx"; tx.textContent = msg;
+      var x = document.createElement("button"); x.type = "button"; x.setAttribute("aria-label", "Dismiss"); x.textContent = "\u00d7";
+      function close() {
+        if (t.classList.contains("leaving")) return;
+        t.classList.add("leaving");
+        setTimeout(function () { t.remove(); }, 250);
+      }
+      x.addEventListener("click", close);
+      t.append(ic, tx, x);
+      box.appendChild(t);
+      setTimeout(close, kind === "error" ? 7000 : 4500);
+    };
+    var flashes = {{ get_flashed_messages()|tojson }};
+    flashes.forEach(function (m, i) {
+      setTimeout(function () { toast(m, bad.test(m) ? "error" : "ok"); }, i * 150);
+    });
+
+    /* Show / hide password */
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-pw-toggle]");
+      if (!b) return;
+      var input = b.parentElement.querySelector("input");
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      b.textContent = show ? "Hide" : "Show";
+      b.setAttribute("aria-pressed", show);
+    });
+
+    /* Buttons show a spinner while a form is sending (also stops double taps) */
+    document.addEventListener("submit", function (e) {
+      var f = e.target;
+      if (e.defaultPrevented || f.hasAttribute("data-no-loading")) return;
+      var b = f.querySelector('button[type=submit], button:not([type])');
+      if (!b) return;
+      setTimeout(function () { b.classList.add("is-loading"); b.disabled = true; }, 0);
+    });
+    window.addEventListener("pageshow", function (e) {
+      if (!e.persisted) return;
+      document.querySelectorAll(".is-loading").forEach(function (b) { b.classList.remove("is-loading"); b.disabled = false; });
+    });
+
+    /* Decorative QR pattern for the scanner illustration */
+    document.querySelectorAll("[data-deco-qr]").forEach(function (svg) {
+      var N = 25, d = "";
+      for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+        if ((x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16)) continue;
+        if (Math.abs((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1) < 0.48) d += "M" + x + " " + y + "h1v1h-1z";
+      }
+      var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d); p.setAttribute("fill", "#12301f");
+      svg.appendChild(p);
+    });
+  })();
+  </script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

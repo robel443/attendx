@@ -1,5 +1,36 @@
 {% extends "base.html" %}
+{% block title %}Home - AttendX{% endblock %}
+{% block main_class %}mid{% endblock %}
+{% block head %}
+<style>
+  .hero { display:grid; grid-template-columns:1.3fr 1fr; gap:32px; align-items:center; padding:38px; }
+  .hero .scanner { justify-self:center; }
+  .steps { list-style:none; padding:0; margin:22px 0; display:grid; gap:14px; counter-reset:s; }
+  .steps li { display:flex; gap:14px; align-items:flex-start; counter-increment:s; }
+  .steps li::before { content:counter(s); flex:none; width:30px; height:30px; border-radius:50%;
+    background:var(--mint); color:var(--fern-dark); font-weight:800; font-family:var(--display);
+    display:grid; place-items:center; }
+  @media (max-width:720px) {
+    .hero { grid-template-columns:1fr; padding:26px 22px; }
+    .hero .scanner { display:none; }
+  }
+</style>
+{% endblock %}
 {% block content %}
-  <h2>Student home</h2>
-  <p>Welcome, {{ current_user.full_name }}. Scan the teacher's QR code to mark attendance.</p>
+<section class="card hero">
+  <div>
+    <h1>Hi {{ current_user.full_name.split(' ')[0] }}, ready for class?</h1>
+    <p class="muted lead">Your teacher shows a QR code at the start of class. Scan it to mark yourself present.</p>
+
+    <ol class="steps">
+      <li>Open your phone camera and point it at the code on the screen.</li>
+      <li>Tap the link that appears. You're already logged in, so there's nothing to type.</li>
+      <li>You'll see a green check. The code changes every few seconds, so scan it live.</li>
+    </ol>
+
+    <a class="btn btn-soft btn-sm" href="{{ url_for('auth.change_password') }}">Change password</a>
+    <p class="muted small" style="margin:16px 0 0">No phone or can't scan? Tell your teacher and they can mark you present by hand.</p>
+  </div>
+  {% include "_scanner.html" %}
+</section>
 {% endblock %}

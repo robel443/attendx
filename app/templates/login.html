@@ -1,12 +1,51 @@
 {% extends "base.html" %}
+{% block title %}Log in - AttendX{% endblock %}
+{% block main_class %}auth-main{% endblock %}
+{% block head %}
+<style>
+  .auth { display:grid; grid-template-columns:1.05fr 1fr; max-width:940px; margin:0 auto; background:#fff;
+          border:1px solid var(--line); border-radius:28px; overflow:hidden; box-shadow:var(--shadow); }
+  .auth-hero { background:var(--mint); padding:44px 32px; display:flex; flex-direction:column;
+               align-items:center; justify-content:center; gap:34px; text-align:center; }
+  .hero-line { font-family:var(--display); font-size:22px; font-weight:700; letter-spacing:-.02em;
+               line-height:1.2; max-width:18ch; margin:0; }
+  .auth-form { padding:48px 42px; }
+  @media (max-width:820px) {
+    .auth { grid-template-columns:1fr; }
+    .auth-hero { display:none; }
+    .auth-form { padding:30px 22px; }
+  }
+</style>
+{% endblock %}
 {% block content %}
-  <h2>Log in</h2>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="identifier">Student ID or email</label>
-    <input id="identifier" name="identifier" required autofocus>
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" required>
-    <button type="submit">Log in</button>
-  </form>
+<section class="auth">
+  <aside class="auth-hero">
+    {% include "_scanner.html" %}
+    <p class="hero-line">Scan the code on your teacher's screen and you're marked present.</p>
+  </aside>
+
+  <div class="auth-form">
+    <h1>Log in</h1>
+    <p class="muted">Use your student ID. Teachers log in with their email.</p>
+
+    {% if session.get('pending_session_id') %}
+      <div class="notice">Log in to finish marking your attendance. Your scan is saved for 2 minutes.</div>
+    {% endif %}
+
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="identifier">Student ID or email</label>
+      <input id="identifier" name="identifier" autocomplete="username" autocapitalize="none" required autofocus>
+
+      <label for="password">Password</label>
+      <div class="pw">
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="pw-toggle" data-pw-toggle aria-pressed="false">Show</button>
+      </div>
+
+      <button type="submit" class="btn-block" style="margin-top:24px">Log in</button>
+    </form>
+    <p class="muted small" style="margin-top:18px">Forgot your password? Ask your teacher to reset it.</p>
+  </div>
+</section>
 {% endblock %}
