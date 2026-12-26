@@ -5,7 +5,7 @@
 <style>
   .hero { display:grid; grid-template-columns:1.3fr 1fr; gap:32px; align-items:center; padding:38px; }
   .hero .scanner { justify-self:center; }
-  .steps { list-style:none; padding:0; margin:22px 0; display:grid; gap:14px; counter-reset:s; }
+  .steps { list-style:none; padding:0; margin:24px 0; display:grid; gap:14px; counter-reset:s; }
   .steps li { display:flex; gap:14px; align-items:flex-start; counter-increment:s; }
   .steps li::before { content:counter(s); flex:none; width:30px; height:30px; border-radius:50%;
     background:var(--mint); color:var(--fern-dark); font-weight:800; font-family:var(--display);
@@ -22,13 +22,19 @@
     <h1>Hi {{ current_user.full_name.split(' ')[0] }}, ready for class?</h1>
     <p class="muted lead">Your teacher shows a QR code at the start of class. Scan it to mark yourself present.</p>
 
+    <a class="btn" href="{{ url_for('camera.scan_page') }}" style="margin-top:6px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><rect x="9" y="9" width="6" height="6" rx="1" fill="#fff" stroke="none"/></svg>
+      Scan QR code
+    </a>
+
     <ol class="steps">
-      <li>Open your phone camera and point it at the code on the screen.</li>
-      <li>Tap the link that appears. You're already logged in, so there's nothing to type.</li>
+      <li>Tap Scan QR code and allow the camera. Point it at the code on the screen.</li>
+      <li>Hold steady for a moment. It reads the code on its own.</li>
       <li>You'll see a green check. The code changes every few seconds, so scan it live.</li>
     </ol>
 
-    <a class="btn btn-soft btn-sm" href="{{ url_for('auth.change_password') }}">Change password</a>
+    <p class="muted small">Prefer your phone's own camera app? That works too.</p>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('auth.change_password') }}">Change password</a>
     <p class="muted small" style="margin:16px 0 0">No phone or can't scan? Tell your teacher and they can mark you present by hand.</p>
   </div>
   {% include "_scanner.html" %}

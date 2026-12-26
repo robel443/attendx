@@ -23,7 +23,7 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
 
-    # Trust Render's proxy for the real https address and visitor IP
+    # Trust the host's proxy for the real https address and visitor IP
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
@@ -33,11 +33,12 @@ def create_app():
     csrf.init_app(app)
 
     from . import models  # noqa: F401  (loads the tables so migrations can see them)
-    from . import auth, main, students, attendance
+    from . import auth, main, students, attendance, camera
     app.register_blueprint(auth.bp)
     app.register_blueprint(main.bp)
     app.register_blueprint(students.bp)
     app.register_blueprint(attendance.bp)
+    app.register_blueprint(camera.bp)
 
     @app.route("/health")
     def health():

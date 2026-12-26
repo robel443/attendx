@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Scan QR code - AttendX{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<style>
+  [hidden] { display:none !important; }
+  .viewfinder { position:relative; width:100%; aspect-ratio:1; margin:24px 0 8px; }
+  .vf-video { position:absolute; inset:0; border-radius:20px; overflow:hidden; background:#0b1f14; }
+  .vf-video video { width:100%; height:100%; object-fit:cover; display:block; }
+  .viewfinder .corner { width:36px; height:36px; }
+</style>
+
+<div class="card" style="padding:28px 22px; text-align:center">
+  <h1 style="font-size:28px">Scan the class code</h1>
+  <p class="muted">Point your camera at the QR code on your teacher's screen. You're marked present as soon as it's read.</p>
+
+  <div class="viewfinder" id="vf" hidden>
+    <div class="vf-video"><video id="video" playsinline muted></video></div>
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner rb"></span>
+    <span class="beam"></span>
+  </div>
+
+  <p id="status" class="small muted" role="status" style="min-height:1.5em; margin:8px 0 14px"></p>
+
+  <button type="button" id="start" class="btn-block">Open camera</button>
+  <button type="button" id="stop" class="btn-soft btn-block" hidden>Stop camera</button>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('main.student_home') }}" style="margin-top:14px">Back to home</a>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+(function () {
+  var startBtn = document.getElementById("start");
+  var stopBtn = document.getElementById("stop");
+  var vf = document.getElementById("vf");
+  var video = document.getElementById("video");
+  var statusEl = document.getElementById("status");
+  var canvas = document.createElement("canvas");
+  var ctx = canvas.getContext("2d", { willReadFrequently: true });
+  var stream = null, running = false, lastTick = 0, cooldownUntil = 0;
+
+  function say(text, isError) {
+    statusEl.textContent = text;
+    statusEl.style.color = isError ? "#b42318" : "";
+  }
+
+  function stopCamera() {
+    running = false;
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.srcObject = null;
+    vf.hidden = true;
+    stopBtn.hidden = true;
+    startBtn.hidden = false;
+    startBtn.classList.remove("is-loading");
+    startBtn.disabled = false;
+  }
+
+  async function startCamera() {
+    if (typeof jsQR === "undefined") {
+      say("The scanner didn't load. Check your connection and reload this page.", true);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      say("This browser can't open the camera here. Use your phone's normal camera app to scan the code.", true);
+      return;
+    }
+    startBtn.classList.add("is-loading");
+    startBtn.disabled = true;
+    say("");
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+    } catch (err) {
+      startBtn.classList.remove("is-loading");
+      startBtn.disabled = false;
+      var msg = "Couldn't open the camera. Close other apps that use it, then try again.";
+      if (err && err.name === "NotAllowedError") {
+        msg = "Camera access is blocked. Allow the camera for this site in your browser settings, then tap Open camera again.";
+      } else if (err && err.name === "NotFoundError") {
+        msg = "No camera was found on this device. Ask your teacher to mark you present.";
+      }
+      say(msg, true);
+      return;
+    }
+    video.muted = true;
+    video.srcObject = stream;
+    video.play().catch(function () {});
+    vf.hidden = false;
+    startBtn.hidden = true;
+    startBtn.classList.remove("is-loading");
+    stopBtn.hidden = false;
+    say("Looking for the QR code...");
+    running = true;
+    requestAnimationFrame(tick);
+  }
+
+  function tick(ts) {
+    if (!running) return;
+    requestAnimationFrame(tick);
+    if (ts - lastTick < 100 || ts < cooldownUntil) return;   // about 10 reads per second
+    lastTick = ts;
+    if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    var scale = Math.min(1, 520 / Math.max(vw, vh));
+    var w = Math.round(vw * scale), h = Math.round(vh * scale);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
+    var img = ctx.getImageData(0, 0, w, h);
+    var code = jsQR(img.data, w, h, { inversionAttempts: "dontInvert" });
+    if (code && code.data) handle(code.data, ts);
+  }
+
+  function handle(text, ts) {
+    var path = null;
+    try {
+      var u = new URL(text);
+      if (u.origin === location.origin && /^\/s\/[A-Za-z0-9_-]+$/.test(u.pathname)) path = u.pathname;
+    } catch (e) {}
+    if (!path) {
+      say("That isn't an AttendX code. Point at the code on your teacher's screen.", true);
+      cooldownUntil = ts + 1500;
+      return;
+    }
+    running = false;
+    if (navigator.vibrate) navigator.vibrate(40);
+    say("Code found. Marking you present...");
+    window.location.assign(path);   // same check-in link the phone camera would open
+  }
+
+  startBtn.addEventListener("click", startCamera);
+  stopBtn.addEventListener("click", function () { stopCamera(); say(""); });
+  window.addEventListener("pagehide", stopCamera);
+
+  // If camera access was already allowed before, start right away
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: "camera" }).then(function (p) {
+      if (p.state === "granted") startCamera();
+    }).catch(function () {});
+  }
+})();
+</script>
+{% endblock %}
