@@ -1,47 +1,199 @@
 {% extends "base.html" %}
+{% block title %}Students - AttendX{% endblock %}
+{% block head %}
+<style>
+  [hidden] { display:none !important; }
+  .page-head { margin-bottom:22px; }
+  .count { display:inline-block; font-family:var(--body); font-size:14px; font-weight:700; letter-spacing:0;
+           background:var(--mint); color:var(--fern-dark); padding:3px 12px; border-radius:999px;
+           margin-left:10px; vertical-align:middle; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .fields { display:grid; grid-template-columns:140px 1fr; gap:12px; }
+  .drop { position:relative; display:flex; align-items:center; justify-content:center; text-align:center;
+          margin:14px 0 0; padding:24px 14px; border:2px dashed var(--mint-2); border-radius:16px;
+          background:var(--mist); cursor:pointer; color:var(--moss); font-weight:600;
+          transition:border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color:var(--leaf); background:var(--mint); }
+  .drop.has-file { border-style:solid; border-color:var(--leaf); color:var(--fern-dark); background:var(--mint); }
+  .drop input { position:absolute; opacity:0; width:1px; height:1px; }
+
+  .list { margin-top:20px; }
+  .list-head { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:6px; }
+  .list-head h2 { margin:0; }
+  #q { max-width:260px; }
+  .srow { display:grid; grid-template-columns:auto 1fr auto; gap:14px; align-items:center;
+          padding:12px 4px; border-bottom:1px solid var(--line); }
+  .srow:last-child { border-bottom:0; }
+  .nm { font-weight:700; }
+  .empty { text-align:center; padding:28px 10px; color:var(--moss); margin:0; }
+
+  .menu { position:relative; }
+  .menu summary { list-style:none; cursor:pointer; display:inline-flex; padding:8px 15px; border-radius:999px;
+                  background:var(--mint); color:var(--fern-dark); font-weight:700; font-size:13.5px;
+                  transition:background .15s; }
+  .menu summary::-webkit-details-marker { display:none; }
+  .menu summary:hover, .menu[open] summary { background:var(--mint-2); }
+  .menu-pop { position:absolute; right:0; top:calc(100% + 6px); z-index:6; min-width:220px; background:#fff;
+              border:1px solid var(--line); border-radius:14px; padding:6px;
+              box-shadow:0 18px 40px -14px rgba(18,48,31,.35); }
+  .menu-pop form > button { margin-top:0; }
+  .menu-pop button { width:100%; justify-content:flex-start; border-radius:10px; background:transparent;
+                     color:var(--pine); box-shadow:none; padding:10px 12px; font-weight:600; }
+  .menu-pop button:hover { background:var(--mint); color:var(--fern-dark); }
+  .menu-pop button.bad { color:var(--red); }
+  .menu-pop button.bad:hover { background:var(--red-bg); color:var(--red); }
+
+  .danger { margin-top:20px; border-color:#f4cfcb; }
+
+  @media (max-width:760px) {
+    .two { grid-template-columns:1fr; }
+    .fields { grid-template-columns:1fr; gap:0; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-  <h2>Students ({{ students|length }})</h2>
-  <p><a href="{{ url_for('main.teacher_dashboard') }}">&larr; Back to dashboard</a></p>
+<div class="page-head">
+  <h1>Students<span class="count">{{ students|length }}</span></h1>
+  <p class="muted">Add your class, then manage accounts and passwords here.</p>
+</div>
 
-  <h3>Add one student</h3>
-  <form method="post" action="{{ url_for('students.add') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Student ID</label>
-    <input name="student_code" required>
-    <label>Full name</label>
-    <input name="full_name" required>
-    <button type="submit">Add student</button>
-  </form>
+<div class="two">
+  <section class="card">
+    <h3>Add one student</h3>
+    <p class="muted small" style="margin:0">Their starting password is their student ID.</p>
+    <form method="post" action="{{ url_for('students.add') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="fields">
+        <div>
+          <label for="student_code">Student ID</label>
+          <input id="student_code" name="student_code" autocomplete="off" required>
+        </div>
+        <div>
+          <label for="full_name">Full name</label>
+          <input id="full_name" name="full_name" autocomplete="off" required>
+        </div>
+      </div>
+      <button type="submit">Add student</button>
+    </form>
+  </section>
 
-  <h3>Import from CSV</h3>
-  <p>The file needs a header row: <code>student_id,full_name</code></p>
-  <form method="post" action="{{ url_for('students.import_csv') }}" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="file" name="file" accept=".csv" required>
-    <button type="submit">Import</button>
-  </form>
+  <section class="card">
+    <h3>Import from a file</h3>
+    <p class="muted small" style="margin:0">A .csv file with a first row of <strong>student_id,full_name</strong>.</p>
+    <form method="post" action="{{ url_for('students.import_csv') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="drop" id="drop" style="font-size:15px">
+        <input type="file" name="file" id="file" accept=".csv">
+        <span id="file-name">Drop a .csv file here, or tap to choose one</span>
+      </label>
+      <button type="submit">Import students</button>
+    </form>
+  </section>
+</div>
 
-  <h3>Student list</h3>
-  <table>
-    <tr><th>ID</th><th>Name</th><th></th></tr>
-    {% for s in students %}
-    <tr>
-      <td>{{ s.student_code }}</td>
-      <td>{{ s.full_name }}</td>
-      <td>
-        <form method="post" action="{{ url_for('students.reset_password', student_id=s.id) }}" style="display:inline">
+<section class="card list">
+  <div class="list-head">
+    <h2>Class list</h2>
+    <input type="search" id="q" placeholder="Search by name or ID" aria-label="Search students" autocomplete="off">
+  </div>
+
+  {% for s in students %}
+  <div class="srow" data-search="{{ (s.full_name ~ ' ' ~ s.student_code)|lower }}">
+    <span class="avatar" aria-hidden="true">{{ s.full_name[:1]|upper }}</span>
+    <div>
+      <div class="nm">{{ s.full_name }}</div>
+      <div class="muted small">ID {{ s.student_code }}</div>
+    </div>
+    <details class="menu">
+      <summary>Manage</summary>
+      <div class="menu-pop">
+        <form method="post" action="{{ url_for('students.reset_password', student_id=s.id) }}"
+              data-confirm="Reset {{ s.full_name }}'s password to their student ID? They will choose a new one at their next login."
+              data-confirm-label="Reset password" data-confirm-tone="primary">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" style="margin:0">Reset password</button>
+          <button type="submit">Reset password</button>
         </form>
-        <form method="post" action="{{ url_for('students.remove', student_id=s.id) }}" style="display:inline"
-              onsubmit="return confirm('Remove {{ s.full_name }}?')">
+        <form method="post" action="{{ url_for('students.remove', student_id=s.id) }}"
+              data-confirm="Remove {{ s.full_name }} from the class? They will disappear from your lists, but their past attendance is kept."
+              data-confirm-label="Remove student">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" style="margin:0">Remove</button>
+          <button type="submit">Remove from class</button>
         </form>
-      </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="3">No students yet.</td></tr>
-    {% endfor %}
-  </table>
+        <form method="post" action="{{ url_for('students.delete', student_id=s.id) }}"
+              data-confirm="Permanently delete {{ s.full_name }} and all of their attendance records? This can't be undone."
+              data-confirm-label="Delete forever">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="bad">Delete forever</button>
+        </form>
+      </div>
+    </details>
+  </div>
+  {% else %}
+  <p class="empty">No students yet. Add one above or import a CSV file.</p>
+  {% endfor %}
+
+  <p id="nomatch" class="empty" hidden>No students match your search.</p>
+</section>
+
+{% if students %}
+<section class="card danger">
+  <h3>Clear the class</h3>
+  <p class="muted">Getting rid of sample data? This permanently deletes every student account and their attendance records. Your teacher account and your sessions stay.</p>
+  <form method="post" action="{{ url_for('students.delete_all') }}"
+        data-confirm="Permanently delete all {{ students|length }} students and their attendance records? This can't be undone."
+        data-confirm-label="Delete all students">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn-danger btn-sm" style="margin-top:0">Delete all students</button>
+  </form>
+</section>
+{% endif %}
+
+{% include "_confirm.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  /* Live search */
+  var q = document.getElementById("q");
+  var rows = [].slice.call(document.querySelectorAll(".srow"));
+  var none = document.getElementById("nomatch");
+  q.addEventListener("input", function () {
+    var t = q.value.trim().toLowerCase(), n = 0;
+    rows.forEach(function (r) {
+      var match = !t || r.dataset.search.indexOf(t) > -1;
+      r.hidden = !match;
+      if (match) n++;
+    });
+    none.hidden = n > 0 || rows.length === 0;
+  });
+
+  /* CSV picker with drag and drop */
+  var drop = document.getElementById("drop");
+  var file = document.getElementById("file");
+  var label = document.getElementById("file-name");
+  function showFile() {
+    if (file.files.length) {
+      label.textContent = file.files[0].name;
+      drop.classList.add("has-file");
+    }
+  }
+  file.addEventListener("change", showFile);
+  drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
+  drop.addEventListener("drop", function (e) {
+    e.preventDefault();
+    drop.classList.remove("over");
+    if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; showFile(); }
+  });
+
+  /* Close an open Manage menu when you tap elsewhere */
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.menu[open]").forEach(function (d) {
+      if (!d.contains(e.target)) d.removeAttribute("open");
+    });
+  });
+})();
+</script>
 {% endblock %}
