@@ -1,132 +1,413 @@
 {% extends "base.html" %}
+{% block title %}{{ sess.title }} - AttendX{% endblock %}
+{% block head %}
+<style>
+  [hidden] { display:none !important; }
+  .s-head { margin-bottom:20px; }
+  .s-head h1 { margin:10px 0 8px; }
+  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:0 0 14px; }
+  .live { display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:14px;
+          color:var(--fern-dark); background:var(--mint); padding:5px 12px; border-radius:999px; }
+  .closed-chip { display:inline-flex; font-weight:700; font-size:14px; color:var(--moss);
+                 background:#eaf1ec; padding:5px 12px; border-radius:999px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--leaf);
+         box-shadow:0 0 0 0 rgba(34,197,94,.6); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 9px rgba(34,197,94,0); } 100% { box-shadow:0 0 0 0 rgba(34,197,94,0); } }
+  .head-actions { display:flex; gap:10px; flex-wrap:wrap; }
+  .head-actions form > button { margin-top:0; }
+
+  .s-grid { display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:20px; align-items:start; }
+  .s-grid.single { grid-template-columns:1fr; }
+
+  /* QR card */
+  .qrcard { position:sticky; top:78px; text-align:center; }
+  .qr-top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:18px; }
+  .timer { display:flex; align-items:center; gap:8px; text-align:left; line-height:1.25; }
+  .ring { width:44px; height:44px; flex:none; }
+  .ring.big { width:64px; height:64px; }
+  .ring .trk { fill:none; stroke:var(--mint); stroke-width:4; }
+  .ring .arc { fill:none; stroke:var(--fern); stroke-width:4; stroke-linecap:round;
+               stroke-dasharray:113.1; stroke-dashoffset:113.1; transition:stroke-dashoffset .12s linear; }
+  .ring text { font-family:var(--display); font-weight:800; font-size:15px; fill:var(--pine); }
+  .qrframe { position:relative; width:min(100%,300px); margin:6px auto 14px; padding:18px;
+             background:#fff; border-radius:22px; border:1px solid var(--line); }
+  .qrframe #qr img, .qrframe #qr canvas { width:100% !important; height:auto !important; }
+  .qrframe #qr img { display:block; }
+  .qr-actions { display:grid; gap:10px; }
+  .qr-actions form > button { margin-top:0; }
+  .qr-actions button, .qr-actions form { width:100%; }
+  details.testlink { margin-top:14px; text-align:left; font-size:13px; }
+  details.testlink summary { cursor:pointer; color:var(--moss); font-weight:600; }
+  details.testlink code { display:block; word-break:break-all; margin-top:6px; color:var(--moss); }
+
+  /* Roster */
+  .r-head { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:14px; }
+  .r-head h2 { margin:0 0 2px; }
+  .r-head p { margin:0; }
+  .big { font-family:var(--display); font-weight:800; font-size:clamp(30px,5vw,42px);
+         letter-spacing:-.03em; line-height:1; white-space:nowrap; }
+  .big span { font-size:.5em; color:var(--moss); font-weight:700; }
+  .bar { height:10px; border-radius:99px; background:var(--mint); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--leaf); border-radius:99px;
+           transition:width .5s cubic-bezier(.2,.8,.2,1); }
+  .tools { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:18px 0 6px; }
+  .tools input { flex:1 1 200px; max-width:320px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chips button { background:var(--mint); color:var(--fern-dark); box-shadow:none; padding:7px 14px; font-size:13.5px; }
+  .chips button:hover { background:var(--mint-2); }
+  .chips button[aria-pressed="true"] { background:var(--fern); color:#fff; }
+  .chips button[aria-pressed="true"]:hover { background:var(--fern-dark); }
+  .rrow { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:12px; align-items:center;
+          padding:11px 8px; border-bottom:1px solid var(--line); border-radius:12px; transition:background .3s; }
+  .rrow:last-child { border-bottom:0; }
+  .rrow.on { background:rgba(220,252,231,.55); }
+  .rrow .avatar { transition:background .2s, color .2s; }
+  .rrow.on .avatar { background:var(--fern); color:#fff; }
+  .nm { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st { text-align:right; line-height:1.25; }
+  .pill { display:block; font-size:13.5px; font-weight:700; color:var(--moss); }
+  .rrow.on .pill { color:var(--fern-dark); }
+  .rrow button { min-width:112px; margin:0; }
+  .rrow.flash { animation:flash 1.6s ease; }
+  @keyframes flash { 0% { background:var(--mint-2); transform:scale(1.01); } 100% { background:rgba(220,252,231,.55); transform:none; } }
+  .empty { text-align:center; padding:26px 10px; color:var(--moss); margin:0; }
+
+  /* Full screen display */
+  #stage { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center;
+           justify-content:center; gap:20px; padding:24px; text-align:center;
+           background:radial-gradient(70% 45% at 50% 0%, rgba(187,247,208,.85), transparent 70%), var(--mist); }
+  #stage .exit { position:absolute; top:16px; right:16px; }
+  .stage-title { font-size:clamp(24px,4vw,44px); margin:0; }
+  .stage-frame { position:relative; padding:22px; background:#fff; border-radius:28px; box-shadow:var(--shadow); }
+  .stage-frame .corner { width:46px; height:46px; border-width:6px; }
+  .stage-frame img { display:block; }
+  .stage-meta { display:flex; align-items:center; gap:16px; }
+  .stage-count { font-family:var(--display); font-size:clamp(24px,3.5vw,40px); font-weight:800;
+                 letter-spacing:-.02em; margin:0; }
+  .stage-hint { color:var(--moss); font-size:clamp(14px,1.8vw,20px); margin:0; max-width:36ch; }
+
+  @media (max-width:860px) {
+    .s-grid { grid-template-columns:1fr; }
+    .qrcard { position:static; }
+  }
+  @media (max-width:520px) {
+    .rrow { grid-template-columns:auto minmax(0,1fr) auto; }
+    .st { display:none; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-  <h2>{{ sess.title }}</h2>
-  <p><a href="{{ url_for('main.teacher_dashboard') }}">&larr; Back to dashboard</a></p>
+{% set active = sess.status == 'active' %}
 
-  {% if sess.status == 'active' %}
-    <p id="status">Loading QR code...</p>
-    <div id="qr" style="display:flex; justify-content:center; margin:20px 0;"></div>
-    <p style="font-size:12px; word-break:break-all; color:#666;" id="link"></p>
-
-    <form method="post" action="{{ url_for('attendance.close', session_id=sess.id) }}"
-          onsubmit="return confirm('Close this session? The QR code will stop working.')">
+<div class="s-head">
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('main.teacher_dashboard') }}">Back to dashboard</a>
+  <h1>{{ sess.title }}</h1>
+  <div class="meta">
+    {% if active %}<span class="live"><span class="dot"></span> Session running</span>
+    {% else %}<span class="closed-chip">Session closed</span>{% endif %}
+    <time class="muted small" datetime="{{ sess.started_at.isoformat() }}Z" data-local>{{ sess.started_at.strftime('%d %b %Y, %H:%M') }} UTC</time>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-soft btn-sm" href="{{ url_for('attendance.export_csv', session_id=sess.id) }}">Download CSV</a>
+    {% if not active %}
+    <form method="post" action="{{ url_for('attendance.delete', session_id=sess.id) }}"
+          data-confirm="Delete “{{ sess.title }}” and all its attendance records? This can't be undone."
+          data-confirm-label="Delete session">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit">Close session</button>
+      <button type="submit" class="btn-danger btn-sm">Delete session</button>
     </form>
-  {% else %}
-    <p><strong>This session is closed.</strong> Final attendance is below.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="s-grid {{ '' if active else 'single' }}">
+
+  {% if active %}
+  <section class="card qrcard">
+    <div class="qr-top">
+      <span class="live"><span class="dot"></span> Live</span>
+      <div class="timer">
+        <svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="trk" cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18" transform="rotate(-90 22 22)"/><text x="22" y="27.5" text-anchor="middle"></text></svg>
+        <span class="small muted">New code<br>every 5 seconds</span>
+      </div>
+    </div>
+
+    <div class="qrframe">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner rb"></span>
+      <div id="qr"></div>
+    </div>
+    <p id="qrnote" class="small muted" role="status" style="min-height:1.4em">Loading code...</p>
+
+    <div class="qr-actions">
+      <button type="button" id="fs">Full screen</button>
+      <form method="post" action="{{ url_for('attendance.close', session_id=sess.id) }}"
+            data-confirm="Close this session? The QR code stops working and students can no longer check in."
+            data-confirm-label="Close session" data-confirm-tone="primary">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-soft">Close session</button>
+      </form>
+    </div>
+
+    <details class="testlink">
+      <summary>Show link</summary>
+      <code id="link"></code>
+    </details>
+  </section>
   {% endif %}
 
-  <h3 id="count">Attendance</h3>
-  <p><a href="{{ url_for('attendance.export_csv', session_id=sess.id) }}">&darr; Download CSV</a></p>
-  <table>
-    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Time</th><th>Action</th></tr></thead>
-    <tbody id="roster"><tr><td colspan="5">Loading...</td></tr></tbody>
-  </table>
+  <section class="card">
+    <div class="r-head">
+      <div>
+        <h2>Attendance</h2>
+        <p class="muted" id="count-sub">{{ 'Loading...' if active else 'Final attendance for this session.' }}</p>
+      </div>
+      <div class="big"><b id="present-n">0</b><span> / <span id="total-n">0</span></span></div>
+    </div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 
-  {% if sess.status == 'active' %}
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script>
-    // ----- Rotating QR code (every 5 seconds) -----
-    const QR_URL = "{{ url_for('attendance.qr', session_id=sess.id) }}";
-    const statusEl = document.getElementById("status");
-    const linkEl = document.getElementById("link");
-    const qr = new QRCode(document.getElementById("qr"), {
-      text: "loading", width: 280, height: 280
+    <div class="tools">
+      <input type="search" id="q" placeholder="Search by name or ID" aria-label="Search students" autocomplete="off">
+      <div class="chips" role="group" aria-label="Filter students">
+        <button type="button" data-filter="all" aria-pressed="true">All <span id="c-all">0</span></button>
+        <button type="button" data-filter="present" aria-pressed="false">Present <span id="c-present">0</span></button>
+        <button type="button" data-filter="absent" aria-pressed="false">Not yet <span id="c-absent">0</span></button>
+      </div>
+    </div>
+
+    <div id="roster"></div>
+    <p id="nomatch" class="empty" hidden>No students match your search.</p>
+    <p id="noone" class="empty" hidden>No students enrolled yet. <a href="{{ url_for('students.list_students') }}">Add students</a> first.</p>
+  </section>
+</div>
+
+{% if active %}
+<div id="stage" hidden role="dialog" aria-label="Full screen QR code">
+  <button type="button" class="btn-soft btn-sm exit" id="stage-exit">Exit full screen</button>
+  <h2 class="stage-title">{{ sess.title }}</h2>
+  <div class="stage-frame">
+    <span class="corner tl"></span><span class="corner tr"></span>
+    <span class="corner bl"></span><span class="corner rb"></span>
+    <div id="stage-qr"></div>
+  </div>
+  <div class="stage-meta">
+    <svg class="ring big" viewBox="0 0 44 44" aria-hidden="true"><circle class="trk" cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18" transform="rotate(-90 22 22)"/><text x="22" y="27.5" text-anchor="middle"></text></svg>
+    <p class="stage-count"><b id="stage-present">0</b> of <span id="stage-total">0</span> checked in</p>
+  </div>
+  <p class="stage-hint">Scan with your phone camera, or open AttendX and tap Scan QR code.</p>
+</div>
+{% endif %}
+
+{% include "_confirm.html" %}
+{% endblock %}
+
+{% block scripts %}
+{% if sess.status == 'active' %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+{% endif %}
+<script>
+(function () {
+  var ACTIVE = {{ 'true' if sess.status == 'active' else 'false' }};
+  var FEED_URL = {{ url_for('attendance.attendance_feed', session_id=sess.id)|tojson }};
+  var MANUAL_URL = {{ url_for('attendance.manual', session_id=sess.id)|tojson }};
+  var QR_URL = {{ url_for('attendance.qr', session_id=sess.id)|tojson }};
+  var CSRF = {{ csrf_token()|tojson }};
+
+  function $(id) { return document.getElementById(id); }
+
+  /* Start time in the viewer's own time zone */
+  document.querySelectorAll("time[data-local]").forEach(function (t) {
+    var d = new Date(t.getAttribute("datetime"));
+    if (!isNaN(d)) t.textContent = d.toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  });
+
+  /* ---------------- Live roster ---------------- */
+  var listEl = $("roster"), rowMap = {}, filter = "all", term = "", firstLoad = true, rosterBusy = false;
+
+  function ensureRow(s) {
+    if (rowMap[s.id]) return rowMap[s.id];
+    var el = document.createElement("div");
+    el.className = "rrow";
+    el.innerHTML = '<span class="avatar" aria-hidden="true"></span>' +
+      '<div><div class="nm"></div><div class="muted small idl"></div></div>' +
+      '<div class="st"><span class="pill"></span><span class="muted small tm"></span></div>' +
+      '<button type="button"></button>';
+    var o = { el: el, av: el.querySelector(".avatar"), nm: el.querySelector(".nm"), idl: el.querySelector(".idl"),
+              pill: el.querySelector(".pill"), tm: el.querySelector(".tm"), btn: el.querySelector("button"), present: null };
+    o.btn.addEventListener("click", function () { setPresent(s.id, !o.present, o); });
+    listEl.appendChild(el);
+    rowMap[s.id] = o;
+    return o;
+  }
+
+  function paint(o, s, animate) {
+    var changed = o.present !== s.present;
+    o.present = s.present;
+    o.el.classList.toggle("on", s.present);
+    o.av.textContent = s.present ? "\u2713" : s.name.charAt(0).toUpperCase();
+    o.nm.textContent = s.name;
+    o.idl.textContent = "ID " + s.code;
+    o.pill.textContent = s.present ? (s.method === "manual" ? "Present by hand" : "Present") : "Not yet";
+    o.tm.textContent = s.marked_at ? new Date(s.marked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    o.btn.textContent = s.present ? "Unmark" : "Mark present";
+    o.btn.className = "btn-sm " + (s.present ? "btn-ghost" : "btn-soft");
+    o.el.dataset.search = (s.name + " " + s.code).toLowerCase();
+    if (changed && animate && s.present) {
+      o.el.classList.remove("flash"); void o.el.offsetWidth; o.el.classList.add("flash");
+    }
+  }
+
+  function applyFilter() {
+    var shown = 0, keys = Object.keys(rowMap);
+    keys.forEach(function (k) {
+      var o = rowMap[k];
+      var okF = filter === "all" || (filter === "present" && o.present) || (filter === "absent" && !o.present);
+      var okS = !term || o.el.dataset.search.indexOf(term) > -1;
+      o.el.hidden = !(okF && okS);
+      if (okF && okS) shown++;
     });
+    $("nomatch").hidden = shown > 0 || keys.length === 0;
+  }
+
+  async function refreshRoster() {
+    if (rosterBusy) return;
+    rosterBusy = true;
+    try {
+      var res = await fetch(FEED_URL, { cache: "no-store" });
+      if (res.redirected) { location.reload(); return; }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var data = await res.json();
+
+      var seen = {};
+      data.students.forEach(function (s) { seen[s.id] = true; paint(ensureRow(s), s, !firstLoad); });
+      Object.keys(rowMap).forEach(function (k) {
+        if (!seen[k]) { rowMap[k].el.remove(); delete rowMap[k]; }
+      });
+      firstLoad = false;
+
+      var p = data.present, t = data.total;
+      $("present-n").textContent = p;
+      $("total-n").textContent = t;
+      $("bar").style.width = (t ? Math.round(p * 100 / t) : 0) + "%";
+      $("c-all").textContent = t;
+      $("c-present").textContent = p;
+      $("c-absent").textContent = t - p;
+      $("noone").hidden = t > 0;
+      if (ACTIVE) {
+        $("count-sub").textContent = p + " of " + t + " students have checked in.";
+        $("stage-present").textContent = p;
+        $("stage-total").textContent = t;
+      }
+      applyFilter();
+    } catch (err) {
+      $("count-sub").textContent = "Connection problem. Retrying...";
+    } finally {
+      rosterBusy = false;
+    }
+  }
+
+  async function setPresent(id, present, o) {
+    o.btn.disabled = true;
+    try {
+      var res = await fetch(MANUAL_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+        body: JSON.stringify({ student_id: id, action: present ? "mark" : "unmark" })
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      await refreshRoster();
+    } catch (err) {
+      toast("Couldn't update that student. Please try again.", "error");
+    }
+    o.btn.disabled = false;
+  }
+
+  $("q").addEventListener("input", function () { term = this.value.trim().toLowerCase(); applyFilter(); });
+  document.querySelectorAll(".chips button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      filter = b.dataset.filter;
+      document.querySelectorAll(".chips button").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
+      applyFilter();
+    });
+  });
+
+  refreshRoster();
+  setInterval(function () { if (!document.hidden) refreshRoster(); }, ACTIVE ? 2000 : 5000);
+
+  /* ---------------- QR code, countdown, full screen ---------------- */
+  if (ACTIVE) {
+    var REFRESH_MS = 5000, RING = 113.1;
+    var qr = new QRCode($("qr"), { text: "AttendX", width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+    var lastUrl = "", lastRefresh = 0, qrBusy = false;
+    var stage = $("stage"), stageBox = $("stage-qr");
+    var rings = [].slice.call(document.querySelectorAll(".ring"));
+
+    function stageSize() {
+      return Math.max(200, Math.floor(Math.min(window.innerWidth * 0.8, window.innerHeight * 0.52)));
+    }
+    function drawStage() {
+      if (stage.hidden || !lastUrl) return;
+      var size = stageSize();
+      stageBox.innerHTML = "";
+      new QRCode(stageBox, { text: lastUrl, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+    }
 
     async function refreshQr() {
+      if (qrBusy) return;
+      qrBusy = true;
       try {
-        const res = await fetch(QR_URL, { cache: "no-store" });
-        if (res.status === 409) {
-          statusEl.textContent = "This session is closed.";
-          clearInterval(qrTimer);
-          return;
-        }
+        var res = await fetch(QR_URL, { cache: "no-store" });
+        if (res.redirected || res.status === 409) { location.reload(); return; }   // logged out or closed elsewhere
         if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        qr.clear();
-        qr.makeCode(data.url);
-        linkEl.textContent = data.url;
-        statusEl.textContent = "Session running. Students: scan this code.";
+        var d = await res.json();
+        lastUrl = d.url; lastRefresh = Date.now();
+        qr.clear(); qr.makeCode(d.url);
+        drawStage();
+        $("link").textContent = d.url;
+        $("qrnote").textContent = "Students scan this code to check in.";
       } catch (err) {
-        statusEl.textContent = "Connection problem. Retrying...";
+        $("qrnote").textContent = "Connection problem. Retrying...";
+      } finally {
+        qrBusy = false;
       }
     }
+
+    function tickRing() {
+      var left = lastRefresh ? Math.max(0, REFRESH_MS - (Date.now() - lastRefresh)) / 1000 : 0;
+      rings.forEach(function (r) {
+        r.querySelector(".arc").style.strokeDashoffset = RING * (1 - left / (REFRESH_MS / 1000));
+        r.querySelector("text").textContent = lastRefresh ? Math.max(1, Math.ceil(left)) : "";
+      });
+    }
+
+    function openStage() {
+      stage.hidden = false;
+      document.body.style.overflow = "hidden";
+      drawStage();
+      var el = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+    }
+    function closeStage() {
+      stage.hidden = true;
+      document.body.style.overflow = "";
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    }
+
+    $("fs").addEventListener("click", openStage);
+    $("stage-exit").addEventListener("click", closeStage);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !stage.hidden) closeStage(); });
+    document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && !stage.hidden) closeStage(); });
+    var resizeTimer;
+    window.addEventListener("resize", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawStage, 200); });
 
     refreshQr();
-    const qrTimer = setInterval(refreshQr, 5000);
-  </script>
-  {% endif %}
-
-  <script>
-    // ----- Live attendance list (every 2 seconds) -----
-    const FEED_URL = "{{ url_for('attendance.attendance_feed', session_id=sess.id) }}";
-    const MANUAL_URL = "{{ url_for('attendance.manual', session_id=sess.id) }}";
-    const CSRF = "{{ csrf_token() }}";
-    const rosterEl = document.getElementById("roster");
-    const countEl = document.getElementById("count");
-
-    function cell(text) {
-      const td = document.createElement("td");
-      td.textContent = text;   // textContent keeps names safe from HTML injection
-      return td;
-    }
-
-    async function setPresent(studentId, present) {
-      try {
-        const res = await fetch(MANUAL_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
-          body: JSON.stringify({ student_id: studentId, action: present ? "mark" : "unmark" })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        refreshRoster();   // show the change right away
-      } catch (err) {
-        alert("Could not update. Please try again.");
-      }
-    }
-
-    async function refreshRoster() {
-      try {
-        const res = await fetch(FEED_URL, { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-
-        countEl.textContent = "Attendance: " + data.present + " / " + data.total + " present";
-        rosterEl.innerHTML = "";
-
-        if (data.students.length === 0) {
-          rosterEl.innerHTML = "<tr><td colspan='5'>No students enrolled yet.</td></tr>";
-        }
-        for (const s of data.students) {
-          const tr = document.createElement("tr");
-          tr.appendChild(cell(s.code));
-          tr.appendChild(cell(s.name));
-          tr.appendChild(cell(s.present
-            ? "\u2713 Present" + (s.method === "manual" ? " (manual)" : "")
-            : "Not yet"));
-          tr.appendChild(cell(s.marked_at ? new Date(s.marked_at).toLocaleTimeString() : ""));
-
-          const td = document.createElement("td");
-          const btn = document.createElement("button");
-          btn.style.margin = "0";
-          btn.style.padding = "4px 10px";
-          btn.textContent = s.present ? "Unmark" : "Mark present";
-          btn.onclick = () => setPresent(s.id, !s.present);
-          td.appendChild(btn);
-          tr.appendChild(td);
-
-          if (s.present) tr.style.background = "#e8f7ee";
-          rosterEl.appendChild(tr);
-        }
-      } catch (err) {
-        countEl.textContent = "Connection problem. Retrying...";
-      }
-    }
-
-    refreshRoster();
-    // Keeps refreshing for closed sessions too, so manual edits show up
-    setInterval(refreshRoster, 2000);
-  </script>
+    setInterval(function () { if (!document.hidden) refreshQr(); }, REFRESH_MS);
+    setInterval(tickRing, 100);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) { refreshQr(); refreshRoster(); }
+    });
+  }
+})();
+</script>
 {% endblock %}
