@@ -10,6 +10,8 @@
           color:var(--fern-dark); background:var(--mint); padding:5px 12px; border-radius:999px; }
   .closed-chip { display:inline-flex; font-weight:700; font-size:14px; color:var(--moss);
                  background:#eaf1ec; padding:5px 12px; border-radius:999px; }
+  .grace-chip { display:inline-flex; font-weight:700; font-size:14px; color:var(--amber);
+                background:var(--amber-bg); padding:5px 12px; border-radius:999px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--leaf);
          box-shadow:0 0 0 0 rgba(34,197,94,.6); animation:pulse 1.6s infinite; }
   @keyframes pulse { 70% { box-shadow:0 0 0 9px rgba(34,197,94,0); } 100% { box-shadow:0 0 0 0 rgba(34,197,94,0); } }
@@ -61,15 +63,18 @@
           padding:11px 8px; border-bottom:1px solid var(--line); border-radius:12px; transition:background .3s; }
   .rrow:last-child { border-bottom:0; }
   .rrow.on { background:rgba(220,252,231,.55); }
+  .rrow.late { background:rgba(254,243,199,.6); }
   .rrow .avatar { transition:background .2s, color .2s; }
   .rrow.on .avatar { background:var(--fern); color:#fff; }
+  .rrow.late .avatar { background:var(--amber); color:#fff; }
   .nm { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .st { text-align:right; line-height:1.25; }
   .pill { display:block; font-size:13.5px; font-weight:700; color:var(--moss); }
   .rrow.on .pill { color:var(--fern-dark); }
+  .rrow.late .pill { color:var(--amber); }
   .rrow button { min-width:112px; margin:0; }
   .rrow.flash { animation:flash 1.6s ease; }
-  @keyframes flash { 0% { background:var(--mint-2); transform:scale(1.01); } 100% { background:rgba(220,252,231,.55); transform:none; } }
+  @keyframes flash { 0% { background:var(--mint-2); transform:scale(1.01); } 100% { transform:none; } }
   .empty { text-align:center; padding:26px 10px; color:var(--moss); margin:0; }
 
   /* Full screen display */
@@ -106,6 +111,9 @@
   <div class="meta">
     {% if active %}<span class="live"><span class="dot"></span> Session running</span>
     {% else %}<span class="closed-chip">Session closed</span>{% endif %}
+    {% if sess.grace_minutes %}
+      <span class="grace-chip" id="grace" data-start="{{ sess.started_at.isoformat() }}Z" data-min="{{ sess.grace_minutes }}">Late after {{ sess.grace_minutes }} min</span>
+    {% endif %}
     <time class="muted small" datetime="{{ sess.started_at.isoformat() }}Z" data-local>{{ sess.started_at.strftime('%d %b %Y, %H:%M') }} UTC</time>
   </div>
   <div class="head-actions">
@@ -171,7 +179,10 @@
       <input type="search" id="q" placeholder="Search by name or ID" aria-label="Search students" autocomplete="off">
       <div class="chips" role="group" aria-label="Filter students">
         <button type="button" data-filter="all" aria-pressed="true">All <span id="c-all">0</span></button>
-        <button type="button" data-filter="present" aria-pressed="false">Present <span id="c-present">0</span></button>
+        <button type="button" data-filter="ontime" aria-pressed="false">On time <span id="c-ontime">0</span></button>
+        {% if sess.grace_minutes %}
+        <button type="button" data-filter="late" aria-pressed="false">Late <span id="c-late">0</span></button>
+        {% endif %}
         <button type="button" data-filter="absent" aria-pressed="false">Not yet <span id="c-absent">0</span></button>
       </div>
     </div>
@@ -222,6 +233,23 @@
     if (!isNaN(d)) t.textContent = d.toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   });
 
+  /* Countdown to the moment students start counting as late (display only; the server decides) */
+  var graceEl = $("grace");
+  if (graceEl && ACTIVE) {
+    var gMin = Number(graceEl.dataset.min);
+    var gEnd = new Date(graceEl.dataset.start).getTime() + gMin * 60000;
+    var fmt = function (ms) {
+      var s = Math.ceil(ms / 1000), m = Math.floor(s / 60);
+      return m + ":" + ("0" + (s % 60)).slice(-2);
+    };
+    var tickGrace = function () {
+      var left = gEnd - Date.now();
+      graceEl.textContent = left > 0 ? "On time for " + fmt(left) + " more" : "Late marking is on (after " + gMin + " min)";
+    };
+    tickGrace();
+    setInterval(tickGrace, 1000);
+  }
+
   /* ---------------- Live roster ---------------- */
   var listEl = $("roster"), rowMap = {}, filter = "all", term = "", firstLoad = true, rosterBusy = false;
 
@@ -234,7 +262,8 @@
       '<div class="st"><span class="pill"></span><span class="muted small tm"></span></div>' +
       '<button type="button"></button>';
     var o = { el: el, av: el.querySelector(".avatar"), nm: el.querySelector(".nm"), idl: el.querySelector(".idl"),
-              pill: el.querySelector(".pill"), tm: el.querySelector(".tm"), btn: el.querySelector("button"), present: null };
+              pill: el.querySelector(".pill"), tm: el.querySelector(".tm"), btn: el.querySelector("button"),
+              present: null, late: false };
     o.btn.addEventListener("click", function () { setPresent(s.id, !o.present, o); });
     listEl.appendChild(el);
     rowMap[s.id] = o;
@@ -244,11 +273,13 @@
   function paint(o, s, animate) {
     var changed = o.present !== s.present;
     o.present = s.present;
+    o.late = s.late;
     o.el.classList.toggle("on", s.present);
+    o.el.classList.toggle("late", s.late);
     o.av.textContent = s.present ? "\u2713" : s.name.charAt(0).toUpperCase();
     o.nm.textContent = s.name;
     o.idl.textContent = "ID " + s.code;
-    o.pill.textContent = s.present ? (s.method === "manual" ? "Present by hand" : "Present") : "Not yet";
+    o.pill.textContent = !s.present ? "Not yet" : (s.late ? "Late" : (s.method === "manual" ? "Present by hand" : "Present"));
     o.tm.textContent = s.marked_at ? new Date(s.marked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
     o.btn.textContent = s.present ? "Unmark" : "Mark present";
     o.btn.className = "btn-sm " + (s.present ? "btn-ghost" : "btn-soft");
@@ -262,7 +293,10 @@
     var shown = 0, keys = Object.keys(rowMap);
     keys.forEach(function (k) {
       var o = rowMap[k];
-      var okF = filter === "all" || (filter === "present" && o.present) || (filter === "absent" && !o.present);
+      var okF = filter === "all" ||
+                (filter === "ontime" && o.present && !o.late) ||
+                (filter === "late" && o.late) ||
+                (filter === "absent" && !o.present);
       var okS = !term || o.el.dataset.search.indexOf(term) > -1;
       o.el.hidden = !(okF && okS);
       if (okF && okS) shown++;
@@ -286,16 +320,17 @@
       });
       firstLoad = false;
 
-      var p = data.present, t = data.total;
+      var p = data.present, t = data.total, late = data.late || 0;
       $("present-n").textContent = p;
       $("total-n").textContent = t;
       $("bar").style.width = (t ? Math.round(p * 100 / t) : 0) + "%";
       $("c-all").textContent = t;
-      $("c-present").textContent = p;
+      $("c-ontime").textContent = p - late;
+      if ($("c-late")) $("c-late").textContent = late;
       $("c-absent").textContent = t - p;
       $("noone").hidden = t > 0;
       if (ACTIVE) {
-        $("count-sub").textContent = p + " of " + t + " students have checked in.";
+        $("count-sub").textContent = p + " of " + t + " students have checked in" + (late ? " (" + late + " late)." : ".");
         $("stage-present").textContent = p;
         $("stage-total").textContent = t;
       }

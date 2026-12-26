@@ -12,6 +12,7 @@
   .action h2 { margin-top:12px; }
   .start-form { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
   .start-form input { flex:1 1 220px; }
+  .start-form select { flex:0 1 190px; }
   .start-form > button { margin-top:0; }
 
   .glance h3 { margin-bottom:14px; }
@@ -61,10 +62,19 @@
       <a class="btn" href="{{ url_for('attendance.view', session_id=active.id) }}">Open QR page</a>
     {% else %}
       <h2>Start attendance</h2>
-      <p class="muted">Name the session, then show the QR code to your class.</p>
+      <p class="muted">Name the session, choose when students count as late, then show the QR code to your class.</p>
       <form class="start-form" method="post" action="{{ url_for('attendance.start') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input name="title" placeholder="For example: Math, Monday morning" aria-label="Session title">
+        <select name="grace_minutes" aria-label="Late after">
+          <option value="">No late marking</option>
+          <option value="1">Late after 1 min</option>
+          <option value="5">Late after 5 min</option>
+          <option value="10" selected>Late after 10 min</option>
+          <option value="15">Late after 15 min</option>
+          <option value="20">Late after 20 min</option>
+          <option value="30">Late after 30 min</option>
+        </select>
         <button type="submit">Start session</button>
       </form>
     {% endif %}

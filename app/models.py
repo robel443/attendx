@@ -26,7 +26,7 @@ class User(UserMixin, db.Model):
     must_change_pw = db.Column(db.Boolean, default=True, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
-    # NEW: login lockout
+    # login lockout
     failed_logins = db.Column(db.Integer, default=0, server_default="0", nullable=False)
     locked_until = db.Column(db.DateTime)
 
@@ -82,6 +82,8 @@ class AttendanceSession(db.Model):
     status = db.Column(db.String(10), default="active", nullable=False)
     started_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     ended_at = db.Column(db.DateTime)
+    # NEW: minutes after the start when students count as late (empty = no late marking)
+    grace_minutes = db.Column(db.Integer)
 
 
 class QRToken(db.Model):
@@ -110,5 +112,7 @@ class AttendanceRecord(db.Model):
     student_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     marked_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     method = db.Column(db.String(10), default="qr", nullable=False)
+    # NEW: 'present' (on time) or 'late'. Older records count as present.
+    status = db.Column(db.String(10), default="present", server_default="present", nullable=False)
     ip_address = db.Column(db.String(45))
     user_agent = db.Column(db.String(255))

@@ -1,6 +1,7 @@
 import csv
 import io
 import time
+from datetime import timedelta
 
 from flask import (Blueprint, render_template, request, redirect, url_for,
                    flash, jsonify, abort, Response, session as flask_session)
@@ -53,7 +54,10 @@ def start():
         return redirect(url_for("attendance.view", session_id=active.id))
 
     title = request.form.get("title", "").strip() or "Attendance"
-    sess = AttendanceSession(classroom_id=classroom.id, title=title)
+    raw = (request.form.get("grace_minutes") or "").strip()
+    grace = int(raw) if raw.isdigit() and 1 <= int(raw) <= 240 else None
+
+    sess = AttendanceSession(classroom_id=classroom.id, title=title, grace_minutes=grace)
     db.session.add(sess)
     db.session.commit()
     return redirect(url_for("attendance.view", session_id=sess.id))
@@ -109,10 +113,14 @@ def export_csv(session_id):
     writer.writerow(["student_id", "full_name", "status", "marked_at_utc", "method"])
     for s in enrolled_students(sess.classroom_id):
         rec = records.get(s.id)
+        if rec:
+            status = "late" if rec.status == "late" else "present"
+        else:
+            status = "absent"
         writer.writerow([
             s.student_code,
             s.full_name,
-            "present" if rec else "absent",
+            status,
             rec.marked_at.strftime("%Y-%m-%d %H:%M:%S") if rec else "",
             rec.method if rec else "",
         ])
@@ -142,7 +150,7 @@ def qr(session_id):
 @bp.route("/api/sessions/<int:session_id>/attendance")
 @role_required("teacher")
 def attendance_feed(session_id):
-    """Called every 2 seconds: the full class list with present/absent."""
+    """Called every 2 seconds: the full class list with present/late/absent."""
     sess = get_session_or_404(session_id)
 
     students = enrolled_students(sess.classroom_id)
@@ -158,7 +166,8 @@ def attendance_feed(session_id):
             "id": s.id,
             "code": s.student_code,
             "name": s.full_name,
-            "present": rec is not None,
+            "present": rec is not None,   # checked in, on time or late
+            "late": bool(rec and rec.status == "late"),
             "method": rec.method if rec else None,
             # "Z" tells the browser this is UTC, so it shows the viewer's local time
             "marked_at": rec.marked_at.isoformat() + "Z" if rec else None,
@@ -167,6 +176,7 @@ def attendance_feed(session_id):
     return jsonify({
         "status": sess.status,
         "present": sum(1 for r in rows if r["present"]),
+        "late": sum(1 for r in rows if r["late"]),
         "total": len(rows),
         "students": rows,
     })
@@ -189,7 +199,7 @@ def manual(session_id):
 
     if action == "mark":
         db.session.add(AttendanceRecord(
-            session_id=sess.id, student_id=student_id, method="manual"
+            session_id=sess.id, student_id=student_id, method="manual", status="present"
         ))
         try:
             db.session.commit()
@@ -207,12 +217,18 @@ def manual(session_id):
 # ---------- Student side ----------
 
 def mark_attendance(sess, student):
-    """Returns 'ok', 'already', or 'not_enrolled'."""
+    """Returns 'ok', 'late', 'already', or 'not_enrolled'."""
     enrolled = Enrollment.query.filter_by(
         classroom_id=sess.classroom_id, student_id=student.id
     ).first()
     if not enrolled or not student.is_active:
         return "not_enrolled"
+
+    # Late if the session has a grace period and it has passed
+    status = "present"
+    if sess.grace_minutes is not None:
+        if utcnow() > sess.started_at + timedelta(minutes=sess.grace_minutes):
+            status = "late"
 
     # On Render/Vercel, the real IP arrives in the X-Forwarded-For header
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "")
@@ -222,6 +238,7 @@ def mark_attendance(sess, student):
         session_id=sess.id,
         student_id=student.id,
         method="qr",
+        status=status,
         ip_address=ip[:45],
         user_agent=(request.headers.get("User-Agent") or "")[:255],
     ))
@@ -230,7 +247,7 @@ def mark_attendance(sess, student):
     except IntegrityError:  # the database says this student already checked in
         db.session.rollback()
         return "already"
-    return "ok"
+    return "late" if status == "late" else "ok"
 
 
 def finish(sess):
