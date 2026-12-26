@@ -80,6 +80,20 @@ def close(session_id):
     return redirect(url_for("main.teacher_dashboard"))
 
 
+@bp.route("/teacher/sessions/<int:session_id>/delete", methods=["POST"])
+@role_required("teacher")
+def delete(session_id):
+    """Permanently remove a session with its attendance records and tokens."""
+    sess = get_session_or_404(session_id)
+    # Children first, then the session itself
+    AttendanceRecord.query.filter_by(session_id=sess.id).delete()
+    QRToken.query.filter_by(session_id=sess.id).delete()
+    db.session.delete(sess)
+    db.session.commit()
+    flash("Session deleted.")
+    return redirect(url_for("main.teacher_dashboard"))
+
+
 @bp.route("/teacher/sessions/<int:session_id>/export.csv")
 @role_required("teacher")
 def export_csv(session_id):
@@ -200,7 +214,7 @@ def mark_attendance(sess, student):
     if not enrolled or not student.is_active:
         return "not_enrolled"
 
-    # On Render, the real IP arrives in the X-Forwarded-For header
+    # On Render/Vercel, the real IP arrives in the X-Forwarded-For header
     ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "")
     ip = ip.split(",")[0].strip()
 

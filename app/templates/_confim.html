@@ -1,0 +1,60 @@
+<dialog id="confirm-dialog" aria-labelledby="confirm-msg">
+  <div class="dlg-body">
+    <p id="confirm-msg"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn-soft" id="confirm-cancel">Cancel</button>
+      <button type="button" class="btn-danger-solid" id="confirm-ok">Confirm</button>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  #confirm-dialog { border:0; padding:0; border-radius:22px; width:min(92vw,420px); color:var(--pine);
+                    box-shadow:0 30px 70px -20px rgba(18,48,31,.5); }
+  #confirm-dialog::backdrop { background:rgba(18,48,31,.45); backdrop-filter:blur(3px); }
+  #confirm-dialog[open] { animation:dlg-in .2s ease; }
+  .dlg-body { padding:26px 24px 22px; }
+  #confirm-msg { font-size:17px; font-weight:600; line-height:1.4; margin:0 0 22px; }
+  .dlg-actions { display:flex; gap:10px; justify-content:flex-end; }
+  .btn-danger-solid { background:#b42318; color:#fff; box-shadow:0 8px 18px -8px rgba(180,35,24,.6); }
+  .btn-danger-solid:hover { background:#912018; }
+  @keyframes dlg-in { from { opacity:0; transform:translateY(8px) scale(.97); } to { opacity:1; transform:none; } }
+</style>
+
+<script>
+(function () {
+  var dlg = document.getElementById("confirm-dialog");
+  var msg = document.getElementById("confirm-msg");
+  var ok = document.getElementById("confirm-ok");
+  var cancel = document.getElementById("confirm-cancel");
+  var pending = null;
+
+  // Capture phase: runs before the spinner code, so a cancelled form never gets stuck
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    var text = f.getAttribute("data-confirm");
+    if (!text) return;
+    e.preventDefault();
+    if (typeof dlg.showModal !== "function") {      // very old browsers
+      if (window.confirm(text)) f.submit();
+      return;
+    }
+    pending = f;
+    msg.textContent = text;
+    ok.textContent = f.getAttribute("data-confirm-label") || "Confirm";
+    ok.className = f.getAttribute("data-confirm-tone") === "primary" ? "" : "btn-danger-solid";
+    dlg.showModal();
+  }, true);
+
+  ok.addEventListener("click", function () {
+    var f = pending; pending = null;
+    dlg.close();
+    if (!f) return;
+    var b = f.querySelector("button");
+    if (b) b.classList.add("is-loading");
+    f.submit();
+  });
+  cancel.addEventListener("click", function () { pending = null; dlg.close(); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) { pending = null; dlg.close(); } });
+})();
+</script>
